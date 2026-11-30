@@ -7,5 +7,6 @@ updates will be made in minor releases for the most recent major release only.
 
 ## Reporting a Vulnerability
 
-To report a vulnerability, please follow the instructions at
-https://access.redhat.com/security/team/contact
+To report a security vulnerability, please [contact the maintainers](https://github.com/operator-framework/operator-sdk/security/advisories/new)
+using GitHub's private vulnerability reporting. Reports are visible only to the
+maintainers, who will triage and respond to them.
