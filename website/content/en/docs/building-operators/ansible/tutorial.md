@@ -135,7 +135,8 @@ serviceAccount in the spec becomes service_account in Ansible. You can
 disable this case conversion by setting the `snakeCaseParameters` option
 to `false` in your `watches.yaml`. It is recommended that you perform some
 type validation in Ansible on the variables to ensure that your
-application is receiving the expected input.
+application is receiving the expected input. See [Secure Practices][secure-practices]
+to mark these values unsafe and to reject template syntax in the custom resource with CEL.
 
 ## Configure the operator's image registry
 
@@ -361,6 +362,7 @@ https://github.com/operator-framework/operator-sdk/issues/3447
 OLM will manage creation of most if not all resources required to run your operator, using a bit of setup from other operator-sdk commands. Check out the [OLM integration guide][tutorial-bundle].
 
 [ansible-developer-tips]:/docs/building-operators/ansible/development-tips/
+[secure-practices]:/docs/building-operators/ansible/secure-practices
 [ansible-watches]:/docs/building-operators/ansible/reference/watches
 [custom-resources]:https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/
 [doc-bundle]:https://github.com/operator-framework/operator-registry/blob/v1.16.1/docs/design/operator-bundle.md#operator-bundle

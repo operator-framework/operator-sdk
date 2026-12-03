@@ -1,0 +1,7 @@
+entries:
+  - description: >
+      For Ansible-based operators, added a Secure Practices guide that recommends
+      markUnsafe: true on watches and CEL validation rules that reject Jinja2
+      template syntax in custom resources.
+    kind: addition
+    breaking: false

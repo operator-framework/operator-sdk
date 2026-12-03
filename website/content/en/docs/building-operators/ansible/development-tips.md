@@ -1,6 +1,6 @@
 ---
 title: Development Tips
-weight: 5
+weight: 6
 ---
 
 This document provides some useful information and tips for a developer
