@@ -106,6 +106,7 @@ Some features can be overridden per resource via an annotation on that CR. The o
 | Selector | `selector`  | Identifies a set of objects based on their labels | | None Applied | [Labels and Selectors](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/)|
 | Automatic Case Conversion | `snakeCaseParameters`  | Determines whether to convert the CR spec from camelCase to snake_case before passing the contents to Ansible as extra_vars| | true | |
 | Watching Annotations Changes| `watchAnnotationsChanges` | Allows the ansible operator to trigger reconciliations on annotations changes on watched resources | | false | |
+| Mark Unsafe | `markUnsafe` | Marks strings from the watched resource as Ansible unsafe so Jinja2 in those values is not evaluated | | false | [secure practices](../secure-practices/#mark-watched-values-unsafe) |
 
 
 #### Example

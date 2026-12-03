@@ -149,7 +149,7 @@ spec: {}
 
 Currently, SDK tool does not support and will not generate automatically the CRD's using the [OpenAPI](https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/#validation) spec to perform validations. 
 
-However, it can be done manually by adding its validations as you can check in the following example.
+However, it can be done manually by adding its validations as you can check in the following example. To reject Jinja2 template syntax in custom resource strings, see [Secure Practices][secure-practices].
 
 **Example**
 
@@ -290,6 +290,7 @@ You should not use all three methods to specify a single reconcile period. If al
 
 
 [ansible-vault-doc]: https://docs.ansible.com/ansible/latest/user_guide/vault.html
+[secure-practices]: /docs/building-operators/ansible/secure-practices/#reject-template-syntax-with-cel
 [Zap-Logger]: https://github.com/operator-framework/operator-sdk/blob/master/website/content/en/docs/building-operators/golang/references/logging.md#default-zap-logger
 [verbosity-annotations]: https://sdk.operatorframework.io/docs/building-operators/ansible/reference/advanced_options/#ansible-verbosity
 
