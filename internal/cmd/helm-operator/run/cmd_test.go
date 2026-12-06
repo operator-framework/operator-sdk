@@ -41,12 +41,22 @@ func writeTestChart(t *testing.T, name string) string {
 	return dir
 }
 
-// The cache label selector set by configureSelectors must be inherited by every
-// namespace config (controller-runtime only inherits DefaultLabelSelector into
-// namespace configs whose LabelSelector is nil), so that the operator caches
-// only objects carrying the chart label (#6377, #7157).
+const chartLabelKey = "helm.sdk.operatorframework.io/chart"
+
+// The chart-label selector set by configureSelectors is only inherited by a
+// namespace config whose own LabelSelector is nil. controller-runtime v0.21.0
+// performs that merge in defaultConfig (pkg/cache/cache.go): it copies
+// defaultFrom.LabelSelector only under `if toDefault.LabelSelector == nil`,
+// and defaultOpts applies it to every entry of Options.Cache.DefaultNamespaces.
+// defaultOpts is unexported, so this test asserts both halves of that contract
+// for the options NewCmd actually builds, in the order NewCmd builds them
+// (#6377, #7157).
 func TestConfigureWatchNamespacesSelector(t *testing.T) {
-	chartSelector := labels.Set{"helm.sdk.operatorframework.io/chart": "testchart"}.AsSelector()
+	chartDir := writeTestChart(t, "testchart")
+	ws := []watches.Watch{{
+		GroupVersionKind: schema.GroupVersionKind{Group: "example.com", Version: "v1alpha1", Kind: "Test"},
+		ChartDir:         chartDir,
+	}}
 
 	tests := []struct {
 		name              string
@@ -66,45 +76,45 @@ func TestConfigureWatchNamespacesSelector(t *testing.T) {
 			t.Setenv("WATCH_NAMESPACE", test.watchNamespaceEnv)
 			options := managerOptionsForTest()
 
+			// Same order as NewCmd: configureSelectors sets the global
+			// selector after configureWatchNamespaces has built the
+			// namespace configs, so only a nil LabelSelector can inherit it.
 			configureWatchNamespaces(&options, zap.New(zap.UseDevMode(true)))
+			if err := configureSelectors(&options, ws, apimachruntime.NewScheme()); err != nil {
+				t.Fatalf("configureSelectors failed: %v", err)
+			}
 
 			if len(options.Cache.DefaultNamespaces) == 0 {
 				t.Fatal("DefaultNamespaces is empty")
 			}
+			if test.watchNamespaceEnv == "" {
+				if _, ok := options.Cache.DefaultNamespaces[metav1.NamespaceAll]; !ok {
+					t.Fatalf("DefaultNamespaces has no %q entry: %v", metav1.NamespaceAll, options.Cache.DefaultNamespaces)
+				}
+			}
 			for namespace, config := range options.Cache.DefaultNamespaces {
 				if config.LabelSelector != nil {
-					t.Errorf("namespace %q: LabelSelector is %v, want nil (nil inherits DefaultLabelSelector)", namespace, config.LabelSelector)
+					t.Errorf("namespace %q: LabelSelector is %v, want nil, the only value for which defaultConfig inherits DefaultLabelSelector", namespace, config.LabelSelector)
 				}
 			}
 
-			// Simulate configureSelectors having run afterwards (it runs
-			// second in NewCmd) and check the inheritance that
-			// controller-runtime applies to namespace configs.
-			options.Cache.DefaultLabelSelector = chartSelector
-			for namespace, config := range options.Cache.DefaultNamespaces {
-				if config.LabelSelector != nil && config.LabelSelector.Matches(labels.Set{"helm.sdk.operatorframework.io/chart": "testchart"}) {
-					t.Errorf("namespace %q: non-nil LabelSelector %v shadows the chart selector", namespace, config.LabelSelector)
-				}
+			selector := options.Cache.DefaultLabelSelector
+			if selector == nil || selector.Empty() {
+				t.Fatalf("DefaultLabelSelector is %v, want the %s selector; an empty default leaves the namespace caches unfiltered", selector, chartLabelKey)
+			}
+			if got, want := selector.String(), chartLabelKey+" in (testchart)"; got != want {
+				t.Errorf("DefaultLabelSelector is %q, want %q", got, want)
+			}
+			if !selector.Matches(labels.Set{chartLabelKey: "testchart"}) {
+				t.Error("selector does not match an object carrying the chart label")
+			}
+			if selector.Matches(labels.Set{chartLabelKey: "otherchart"}) {
+				t.Error("selector matches an object carrying another chart's label")
+			}
+			if selector.Matches(labels.Set{}) {
+				t.Error("selector matches an unlabelled object")
 			}
 		})
-	}
-}
-
-// When no watch namespace is set, the NamespaceAll cache config must not be
-// labels.Everything(): that would make every namespaced dependent object of
-// every kind be cached, regardless of the chart label (regression in #7157).
-func TestConfigureWatchNamespacesNoNamespaceDoesNotCacheEverything(t *testing.T) {
-	t.Setenv("WATCH_NAMESPACE", "")
-	options := managerOptionsForTest()
-
-	configureWatchNamespaces(&options, zap.New(zap.UseDevMode(true)))
-
-	config, ok := options.Cache.DefaultNamespaces[metav1.NamespaceAll]
-	if !ok {
-		t.Fatalf("DefaultNamespaces has no %q entry: %v", metav1.NamespaceAll, options.Cache.DefaultNamespaces)
-	}
-	if config.LabelSelector != nil {
-		t.Errorf("NamespaceAll cache config uses LabelSelector %v, want nil so the chart-label selector applies", config.LabelSelector)
 	}
 }
 
@@ -115,31 +125,6 @@ func TestConfigureSelectorsNoLabelsFails(t *testing.T) {
 	options := managerOptionsForTest()
 	if err := configureSelectors(&options, nil, apimachruntime.NewScheme()); err == nil {
 		t.Fatal("configureSelectors with no watches succeeded, want an error rather than caching everything")
-	}
-}
-
-// With watches configured, the default selector must match objects carrying the
-// chart label and reject objects without it.
-func TestConfigureSelectorsChartLabel(t *testing.T) {
-	chartDir := writeTestChart(t, "testchart")
-	options := managerOptionsForTest()
-	ws := []watches.Watch{{
-		GroupVersionKind: schema.GroupVersionKind{Group: "example.com", Version: "v1alpha1", Kind: "Test"},
-		ChartDir:         chartDir,
-	}}
-	if err := configureSelectors(&options, ws, apimachruntime.NewScheme()); err != nil {
-		t.Fatalf("configureSelectors failed: %v", err)
-	}
-
-	selector := options.Cache.DefaultLabelSelector
-	if !selector.Matches(labels.Set{"helm.sdk.operatorframework.io/chart": "testchart"}) {
-		t.Error("selector does not match an object carrying the chart label")
-	}
-	if selector.Matches(labels.Set{"helm.sdk.operatorframework.io/chart": "otherchart"}) {
-		t.Error("selector matches an object carrying another chart's label")
-	}
-	if selector.Matches(labels.Set{}) {
-		t.Error("selector matches an unlabelled object")
 	}
 }
 
