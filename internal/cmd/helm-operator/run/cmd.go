@@ -237,12 +237,17 @@ func configureWatchNamespaces(options *manager.Options, log logr.Logger) {
 		}
 	} else {
 		log.Info("Watching all namespaces")
-		// in order to properly establish cluster level watches
-		// we need to override the default label selectors configured
-		// in later config steps
-		namespaceConfigs[metav1.NamespaceAll] = cache.Config{
-			LabelSelector: labels.Everything(),
-		}
+		// Use an empty Config so that this namespace inherits
+		// options.Cache.DefaultLabelSelector (the chart-label selector
+		// set by configureSelectors): controller-runtime only applies
+		// the default selector to namespace configs whose LabelSelector
+		// is nil. Setting labels.Everything() here would make every
+		// dependent object of every kind be cached, and the operator's
+		// memory footprint would grow with cluster size (#7157).
+		// Cluster-scoped objects are unaffected either way: the
+		// multi-namespace cache's cluster cache is always built from the
+		// global defaults.
+		namespaceConfigs[metav1.NamespaceAll] = cache.Config{}
 	}
 
 	options.Cache.DefaultNamespaces = namespaceConfigs
@@ -281,6 +286,12 @@ func configureSelectors(opts *manager.Options, ws []watches.Watch, sch *apimachr
 		chartNames = append(chartNames, chrt.Name())
 
 	}
+	// The chart label is applied to every object of a release by the
+	// label-injecting client, so defaulting the cache to it caches only
+	// objects this operator manages. With no watches configured (and hence
+	// no chart names), labels.NewRequirement errors out below and the
+	// operator refuses to start: the fallback is conservative and never
+	// caches every object of every kind.
 	req, err := labels.NewRequirement("helm.sdk.operatorframework.io/chart", selection.In, chartNames)
 	if err != nil {
 		return fmt.Errorf("unable to create label requirement for cache default selector: %v", err)

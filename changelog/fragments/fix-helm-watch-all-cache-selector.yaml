@@ -1,0 +1,10 @@
+entries:
+  - description: >
+      For Helm-based operators, fixed a regression from #6377 where running without
+      `WATCH_NAMESPACE` disabled the chart-label cache filter and cached every
+      namespaced object of each watched dependent kind, making memory grow with
+      cluster size. The all-namespaces cache config now inherits the
+      `helm.sdk.operatorframework.io/chart` label selector, matching the behaviour
+      when namespaces are watched explicitly.
+    kind: bugfix
+    breaking: false
