@@ -16,6 +16,7 @@ package client
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 
@@ -30,7 +31,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-var _ kube.Interface = &ownerRefInjectingClient{}
+var (
+	_ kube.Interface              = &ownerRefInjectingClient{}
+	_ kube.InterfaceThreeWayMerge = &ownerRefInjectingClient{}
+	_ kube.InterfaceThreeWayMerge = &labelInjectingClient{}
+)
 
 func NewOwnerRefInjectingClient(base kube.Interface, restMapper meta.RESTMapper,
 	obj client.Object) (kube.Interface, error) {
@@ -94,6 +99,21 @@ func (c *ownerRefInjectingClient) Build(reader io.Reader, validate bool) (kube.R
 	return resourceList, nil
 }
 
+// UpdateThreeWayMerge forwards to the wrapped client. Helm type-asserts
+// kube.InterfaceThreeWayMerge on install with TakeOwnership, and embedding
+// kube.Interface alone does not expose this method.
+func (c *ownerRefInjectingClient) UpdateThreeWayMerge(original, target kube.ResourceList, force bool) (*kube.Result, error) {
+	return updateThreeWayMerge(c.Interface, original, target, force)
+}
+
+func updateThreeWayMerge(base kube.Interface, original, target kube.ResourceList, force bool) (*kube.Result, error) {
+	tw, ok := base.(kube.InterfaceThreeWayMerge)
+	if !ok {
+		return nil, fmt.Errorf("kube client %T does not support three-way merge updates", base)
+	}
+	return tw.UpdateThreeWayMerge(original, target, force)
+}
+
 func containsResourcePolicyKeep(annotations map[string]string) bool {
 	if annotations == nil {
 		return false
@@ -146,4 +166,10 @@ func (c *labelInjectingClient) Build(reader io.Reader, validate bool) (kube.Reso
 		return nil, err
 	}
 	return resourceList, nil
+}
+
+// UpdateThreeWayMerge forwards to the wrapped client. See
+// ownerRefInjectingClient.UpdateThreeWayMerge.
+func (c *labelInjectingClient) UpdateThreeWayMerge(original, target kube.ResourceList, force bool) (*kube.Result, error) {
+	return updateThreeWayMerge(c.Interface, original, target, force)
 }

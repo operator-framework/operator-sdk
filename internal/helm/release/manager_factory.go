@@ -16,17 +16,21 @@ package release
 
 import (
 	"fmt"
+	"strconv"
 
 	"helm.sh/helm/v3/pkg/chart/loader"
 	helmrelease "helm.sh/helm/v3/pkg/release"
 	"helm.sh/helm/v3/pkg/storage"
 	"helm.sh/helm/v3/pkg/strvals"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	crmanager "sigs.k8s.io/controller-runtime/pkg/manager"
 
 	"github.com/operator-framework/operator-sdk/internal/helm/client"
 	"github.com/operator-framework/operator-sdk/internal/helm/internal/types"
 )
+
+var log = logf.Log.WithName("helm.release")
 
 // ManagerFactory creates Managers that are specific to custom resources. It is
 // used by the HelmOperatorReconciler during resource reconciliation, and it
@@ -90,7 +94,31 @@ func (f managerFactory) NewManager(cr *unstructured.Unstructured, overrideValues
 		values:       values,
 		status:       types.StatusFor(cr),
 		dryRunOption: dryRunOption,
+
+		takeOwnership: takeOwnershipFor(cr),
 	}, nil
+}
+
+// TakeOwnershipAnnotation, when set to a true boolean value on a custom
+// resource, makes the operator's Helm install and upgrade actions adopt
+// existing resources in the rendered manifest instead of failing with
+// "exists and cannot be imported into the current release".
+const TakeOwnershipAnnotation = "helm.sdk.operatorframework.io/take-ownership"
+
+// takeOwnershipFor reads TakeOwnershipAnnotation from the CR. Missing or
+// unparsable values mean false, matching the other boolean CR annotations.
+func takeOwnershipFor(cr *unstructured.Unstructured) bool {
+	val, ok := cr.GetAnnotations()[TakeOwnershipAnnotation]
+	if !ok || val == "" {
+		return false
+	}
+	take, err := strconv.ParseBool(val)
+	if err != nil {
+		log.Info("Could not parse annotation as a boolean",
+			"annotation", TakeOwnershipAnnotation, "value informed", val)
+		return false
+	}
+	return take
 }
 
 // getReleaseName returns a release name for the CR.
