@@ -1,0 +1,7 @@
+entries:
+  - description: >
+      Fixed the warning message logged during CSV generation when a GVK has no
+      corresponding Go type, so it now shows the ignored GVK instead of an
+      empty value.
+    kind: bugfix
+    breaking: false
