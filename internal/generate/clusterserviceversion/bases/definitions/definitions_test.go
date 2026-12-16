@@ -23,7 +23,10 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/operator-framework/api/pkg/operators/v1alpha1"
+	"github.com/sirupsen/logrus"
+	"github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
@@ -281,6 +284,26 @@ func TestApplyDefinitionsForKeysGo(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestApplyDefinitionsForKeysGo_WarnsMissingGVK(t *testing.T) {
+	wd, err := os.Getwd()
+	require.NoError(t, err)
+	require.NoError(t, os.Chdir(testDataDir))
+	defer func() {
+		require.NoError(t, os.Chdir(wd))
+	}()
+
+	missing := schema.GroupVersionKind{Group: "cache.example.com", Version: "v1alpha2", Kind: "DoesNotExist"}
+	hook := test.NewGlobal()
+	defer hook.Reset()
+
+	require.NoError(t, ApplyDefinitionsForKeysGo(&v1alpha1.ClusterServiceVersion{}, "api", []schema.GroupVersionKind{missing}))
+	assert.Equal(t,
+		"Skipping definitions parsing for API "+missing.String()+": Go type not found",
+		hook.LastEntry().Message,
+	)
+	assert.Equal(t, logrus.WarnLevel, hook.LastEntry().Level)
 }
 
 var _ = Describe("updateDefinitionsByKey", func() {

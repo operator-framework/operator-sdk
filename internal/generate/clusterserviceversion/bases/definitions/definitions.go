@@ -91,7 +91,7 @@ func ApplyDefinitionsForKeysGo(csv *v1alpha1.ClusterServiceVersion, apisRootDir 
 	}
 
 	// Leftover GVKs are ignored because their types can't be found.
-	for _, gvk := range gvkSet {
+	for gvk := range gvkSet {
 		log.Warnf("Skipping definitions parsing for API %s: Go type not found", gvk)
 	}
 
