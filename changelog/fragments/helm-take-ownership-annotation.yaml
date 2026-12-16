@@ -1,0 +1,9 @@
+entries:
+  - description: >
+      For Helm-based operators, adds the `helm.sdk.operatorframework.io/take-ownership`
+      CR annotation. When set on a custom resource, the operator's Helm install
+      and upgrade actions set `TakeOwnership`, adopting already-existing
+      resources that are part of the rendered manifest instead of failing with
+      "already exists and cannot be imported: invalid ownership metadata".
+    kind: addition
+    breaking: false

@@ -182,3 +182,44 @@ metadata:
 ```
 
 Adding annotation to the custom resource, `helm.sdk.operatorframework.io/rollback-force: false` therefore allows a user, to change the default behavior of the helm-based operator whereby, rollbacks will be performed without the `--force` option whenever an error is encountered.
+
+## `helm.sdk.operatorframework.io/take-ownership`
+
+By default, Helm refuses to install or upgrade a release when a resource in the rendered manifest already exists in the
+cluster without matching ownership metadata (the `meta.helm.sh/release-name` and `meta.helm.sh/release-namespace`
+annotations). The operator then fails every reconcile with an error like:
+
+```
+Unable to continue with install: ServiceAccount "nginx-sample" in namespace "default" exists and cannot be imported
+into the current release: invalid ownership metadata; annotation validation error: missing key "meta.helm.sh/release-name"
+```
+
+This can happen when the release's storage record is lost while its resources remain in the cluster. Setting this
+annotation to `"true"` makes the operator's install and upgrade actions run with Helm's `--take-ownership` option, which
+adopts such resources into the release. For more info see the [Helm Install documentation](https://helm.sh/docs/helm/helm_install/).
+
+**Example**
+
+```yaml
+apiVersion: example.com/v1alpha1
+kind: Nginx
+metadata:
+  name: nginx-sample
+  annotations:
+    helm.sdk.operatorframework.io/take-ownership: "true"
+spec:
+  replicaCount: 2
+```
+
+Things to know before using it:
+
+- Adoption writes the ownership annotations onto the adopted resources, so it only has to happen once. After the
+  release is installed or upgraded successfully, the annotation can be removed.
+- Adopted resources become part of the release. They are updated to match the chart and deleted when the custom
+  resource is deleted.
+- Helm skips the ownership check entirely, so resources owned by another Helm release are adopted too. Anyone who can
+  set this annotation can make the operator take over any resource it has permission to modify, as long as the chart
+  renders a resource with that name. Restrict who can annotate the custom resources accordingly.
+- When an install with this annotation fails part way, the operator does not uninstall the partial release (as it
+  otherwise does), because that would delete resources that existed before the install. The next reconcile retries the
+  install and adopts whatever the failed attempt left behind.

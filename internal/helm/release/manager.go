@@ -77,6 +77,11 @@ type manager struct {
 	chart             *cpb.Chart
 
 	dryRunOption string
+
+	// takeOwnership makes Helm adopt existing resources in the rendered
+	// manifest that lack (or have different) release ownership metadata.
+	// Set from the TakeOwnershipAnnotation on the custom resource.
+	takeOwnership bool
 }
 
 type InstallOption func(*action.Install) error
@@ -162,6 +167,9 @@ func (m manager) getCandidateRelease(namespace, name string, chart *cpb.Chart,
 	upgrade.Namespace = namespace
 	upgrade.DryRun = true
 	upgrade.DryRunOption = m.dryRunOption
+	// Helm runs its ownership check before returning from a dry run, so the
+	// dry run must also take ownership or Sync fails before an upgrade starts.
+	upgrade.TakeOwnership = m.takeOwnership
 	return upgrade.Run(name, chart, values)
 }
 
@@ -170,6 +178,7 @@ func (m manager) InstallRelease(opts ...InstallOption) (*rpb.Release, error) {
 	install := action.NewInstall(m.actionConfig)
 	install.ReleaseName = m.releaseName
 	install.Namespace = m.namespace
+	install.TakeOwnership = m.takeOwnership
 	for _, o := range opts {
 		if err := o(install); err != nil {
 			return nil, fmt.Errorf("failed to apply install option: %w", err)
@@ -178,8 +187,12 @@ func (m manager) InstallRelease(opts ...InstallOption) (*rpb.Release, error) {
 
 	installedRelease, err := install.Run(m.chart, m.values)
 	if err != nil {
-		// Workaround for helm/helm#3338
-		if installedRelease != nil {
+		// Workaround for helm/helm#3338. Skipped when taking ownership: the
+		// manifest may contain adopted resources that existed before this
+		// install, and uninstalling would delete them. The failed release
+		// record is removed by Sync on the next reconcile, and the retry
+		// adopts whatever this attempt left behind.
+		if installedRelease != nil && !install.TakeOwnership {
 			uninstall := action.NewUninstall(m.actionConfig)
 			_, uninstallErr := uninstall.Run(m.releaseName)
 
@@ -213,6 +226,7 @@ var ErrUpgradeFailed = errors.New("upgrade failed; rollback required")
 func (m manager) UpgradeRelease(opts ...UpgradeOption) (*rpb.Release, *rpb.Release, error) {
 	upgrade := action.NewUpgrade(m.actionConfig)
 	upgrade.Namespace = m.namespace
+	upgrade.TakeOwnership = m.takeOwnership
 
 	for _, o := range opts {
 		if err := o(upgrade); err != nil {
