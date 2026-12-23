@@ -386,11 +386,7 @@ func conversionToWebhookDescription(crdToConfig map[string]apiextv1.WebhookConve
 			log.Infof("ConversionReviewVersion not found for the deployment %q", depName)
 		}
 
-		var webhookServiceRefPort int32 = 443
-
-		if serviceConfig.Port != nil {
-			webhookServiceRefPort = *serviceConfig.Port
-		}
+		webhookServiceRefPort := serviceConfig.Port
 
 		if ws != nil {
 			for _, port := range ws.Spec.Ports {
@@ -418,7 +414,8 @@ func conversionToWebhookDescription(crdToConfig map[string]apiextv1.WebhookConve
 // serviceportPath is refers to the group of webhook service and
 // path names and port.
 type serviceportPath struct {
-	Port *int32
+	// Port is the service port, compared by value. A nil port defaults to 443.
+	Port int32
 	Path string
 }
 
@@ -429,8 +426,12 @@ func crdGroups(crdToConfig map[string]apiextv1.WebhookConversion) map[servicepor
 	uniqueConfig := make(map[serviceportPath][]string)
 
 	for crdName, config := range crdToConfig {
+		var port int32 = 443
+		if p := config.ClientConfig.Service.Port; p != nil {
+			port = *p
+		}
 		serviceportPath := serviceportPath{
-			Port: config.ClientConfig.Service.Port,
+			Port: port,
 			Path: *config.ClientConfig.Service.Path,
 		}
 

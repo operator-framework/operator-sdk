@@ -1,0 +1,9 @@
+entries:
+  - description: >
+      Fixed `generate bundle` and `generate packagemanifests` so that CRDs
+      whose conversion webhooks use the same service, port and path are grouped
+      into one conversion webhook definition in the generated CSV. Ports were
+      compared by pointer instead of by value, so every CRD got its own
+      definition.
+    kind: bugfix
+    breaking: false
