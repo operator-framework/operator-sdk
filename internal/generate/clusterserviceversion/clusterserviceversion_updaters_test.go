@@ -421,7 +421,7 @@ var _ = Describe("findMatchingDeploymentAndServiceForWebhook", func() {
 		Expect(len(val)).To(BeEquivalentTo(1))
 
 		test := serviceportPath{
-			Port: port1,
+			Port: *port1,
 			Path: path1,
 		}
 
@@ -432,6 +432,30 @@ var _ = Describe("findMatchingDeploymentAndServiceForWebhook", func() {
 		Expect(g).To(ContainElement("crd-test-2"))
 		Expect(g).To(ContainElement("crd-test-1"))
 
+	})
+
+	Context("crdGroups with equal ports held by distinct pointers", func() {
+		It("groups CRDs that share the same service port and path", func() {
+			newConfig := func(port int32) apiextv1.WebhookConversion {
+				path := "/convert"
+				return apiextv1.WebhookConversion{
+					ClientConfig: &apiextv1.WebhookClientConfig{
+						Service: &apiextv1.ServiceReference{
+							Path: &path,
+							Port: &port,
+						},
+					},
+				}
+			}
+			val := crdGroups(map[string]apiextv1.WebhookConversion{
+				"crd-test-1": newConfig(443),
+				"crd-test-2": newConfig(443),
+			})
+			Expect(val).To(HaveLen(1))
+			for _, crds := range val {
+				Expect(crds).To(ConsistOf("crd-test-1", "crd-test-2"))
+			}
+		})
 	})
 
 })
