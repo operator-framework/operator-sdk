@@ -1,0 +1,5 @@
+entries:
+  - description: >
+      Fixed a panic in `operator-sdk run bundle-upgrade` when an injected bundle in the catalog image had a missing or non-string `imageTag`; it now returns an error instead.
+    kind: "bugfix"
+    breaking: false
