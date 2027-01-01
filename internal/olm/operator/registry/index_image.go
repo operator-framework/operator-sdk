@@ -406,8 +406,8 @@ func (c IndexImageCatalogCreator) UpdateCatalog(ctx context.Context, cs *v1alpha
 			if err := json.Unmarshal([]byte(annotations[injectedBundlesAnnotation]), &injectedBundles); err != nil {
 				return fmt.Errorf("unable to unmarshal injected bundles json: %v", err)
 			}
-			for i := range injectedBundles {
-				c.PreviousBundles = append(c.PreviousBundles, injectedBundles[i]["imageTag"].(string))
+			imageTags, err := injectedBundleImageTags(injectedBundles); if err != nil { return err }; for _, imageTag := range imageTags {
+				c.PreviousBundles = append(c.PreviousBundles, imageTag)
 			}
 		}
 		prevRegistryPodName = annotations[registryPodNameAnnotation]
